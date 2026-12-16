@@ -1,2 +1,10 @@
+#virtual envi
 .venv/
 __pycache__/
+Virtual Environment
+
+.venv/
+
+Python Bytecode & Cache Files
+
+pycache/
