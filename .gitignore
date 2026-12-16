@@ -1,7 +1,6 @@
-Virtual Environment
-
+﻿# Virtual Environment
 .venv/
 
-Python Bytecode & Cache Files
-
-pycache/
+# Python Bytecode & Cache Files
+__pycache__/
+*.py[cod]
