@@ -1,12 +1,22 @@
-from fastapi import FastAPI, Response, status, HTTPException
+from fastapi import FastAPI, Response, status, HTTPException, Depends
 from pydantic import BaseModel
 from typing import Optional
 from random import randrange
+from sqlalchemy.orm import Session
 import psycopg
 import time
 from psycopg.rows import dict_row
+from . import models
+from .database import engine, get_db
+
+
+models.Base.metadata.create_all(bind = engine)
 
 app = FastAPI()
+
+
+
+
 
 class Post(BaseModel):
     title: str
@@ -28,90 +38,75 @@ while True:
         time.sleep(2)
 
 
+# ------------------------------- GET ALL POST -------------------------------
+@app.get("/", status_code=status.HTTP_200_OK)
+def get_post(db:Session = Depends(get_db)):
+
+    post = db.query(models.Post).all()
+    return {"data" : post}
 
 
-posts = [
-    {"id": 1, "title": "beach", "content": "sea view karachi"},
-    {"id": 2, "title": "Hotel", "content": "Hotel in karachi"}
-]
-
-def find_index(post_id: int):
-    for i, c in enumerate(posts):
-        if post_id == c["id"]:
-            return i
-    return None
-
-@app.get("/posts")
-def get_posts():
-    cursor.execute(""" SELECT * FROM posts""")
-    dbposts = cursor.fetchall()
-    return {"data": dbposts }
+# ------------------------------- CREATE POST -------------------------------
 
 @app.post("/posts", status_code=status.HTTP_201_CREATED)
-def add_post(post: Post):
-    cursor.execute(""" INSERT INTO posts (title, content, published) VALUES (%s,%s,%s) RETURNING *""", (post.title, post.content, post.published))
-    new_post = cursor.fetchone()
-    conn.commit()
-    return {"data": new_post}
+def create_post(post: Post, db:Session = Depends(get_db) ):
+    new_post = models.Post(**post.dict())
+    db.add(new_post)
+    db.commit()
+    db.refresh(new_post)
+    return{"data" : new_post}
 
-@app.get("/posts/{id}")
-def get_post_by_id(id: int):
-    cursor.execute(' SELECT * FROM posts WHERE "ID" = %s', (id,))
-    post = cursor.fetchone()
-    if not post:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Post not found")
-    return {"data": post}
 
-@app.delete("/posts/{id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_post(id: int):
-    cursor.execute('DELETE FROM posts WHERE "ID" = %s RETURNING *', (id,))
-    deleted_post = cursor.fetchone()
-    
-    if not deleted_post:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Post not found")
-    
-    conn.commit()
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+# ------------------------------- GET POST WITH ID -------------------------------
+@app.get("/post/{id}", status_code=status.HTTP_200_OK)
+def get_post_by_id(id: int, db:Session = Depends(get_db)):
+    post = db.query(models.Post).filter(models.Post.id == id).first()
+    if post is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Post with {id} not found")
 
-@app.put("/posts/{id}")
-def update_post(id: int, post: Post):
-    cursor.execute(
-    """
-    UPDATE posts
-    SET title = %s, content = %s, published = %s
-    WHERE "ID" = %s
-    RETURNING *
-    """,
-    (post.title, post.content, post.published, id)
-)
-    updated_post = cursor.fetchone()
-    if not updated_post:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Post not found")
-    conn.commit()
-    return {"data": updated_post}
-    
+    return {"data" : post}
 
-@app.patch("/posts/{id}")
-def patch_post(id: int, post: UpdatePost):
-    cursor.execute(
-        """
-        UPDATE posts
-        SET 
-            title = COALESCE(%s, title),
-            content = COALESCE(%s, content),
-            published = COALESCE(%s, published)
-        WHERE "ID" = %s
-        RETURNING *
-        """,
-        (post.title, post.content, post.published, id)
-    )
-    updated_post = cursor.fetchone()
+
+# ------------------------------- DELETE POST  -------------------------------
+@app.delete("/post/{id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_post(id:int, db:Session = Depends(get_db)):
+    deleted_post = db.query(models.Post).filter(models.Post.id == id).first()
+    if deleted_post is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Post with {id} not found")
+
+    db.delete(deleted_post)
+    db.commit()
+
+    return None
+
+
+# ------------------------------- UPDATE FULL POST  -------------------------------
+@app.put("/post/{id}", status_code=status.HTTP_200_OK)
+def update_post(id:int, post:Post, db:Session = Depends(get_db)):
+    updated_post = db.query(models.Post).filter(models.Post.id == id).first() 
+    if updated_post is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Post with {id} not found")
+
+    new_post = post.model_dump()
+
+    for key, value in new_post.items():
+        setattr(updated_post, key, value)
+
+    db.commit()
+    db.refresh(updated_post)
+    return{"data": updated_post}    
+
+# ------------------------------- POST FIELD UPDATE  -------------------------------
+@app.patch("/post/{id}", status_code=status.HTTP_200_OK)
+def update_post_fields(id:int, post:UpdatePost, db:Session = Depends(get_db)):
+    updated_post = db.query(models.Post).filter(models.Post.id == id).first() 
+    if updated_post is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Post with {id} not found")
+
+    new_post = post.model_dump(exclude_unset=True)
+    for key, value in new_post.items():
+        setattr(updated_post, key, value)
     
-    if not updated_post:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Post not found"
-        )
-        
-    conn.commit()
-    return {"data": updated_post}
+    db.commit()
+    db.refresh(updated_post)
+    return{"data": updated_post}
