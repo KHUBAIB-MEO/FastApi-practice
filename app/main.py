@@ -80,7 +80,7 @@ def delete_post(id:int, db:Session = Depends(get_db)):
     return None
 
 
-# ------------------------------- UPDATE FULL POST  -------------------------------
+# ------------------------------- UPDATE POST (PUT)  -------------------------------
 @app.put("/post/{id}", status_code=status.HTTP_200_OK)
 def update_post(id:int, post:Post, db:Session = Depends(get_db)):
     updated_post = db.query(models.Post).filter(models.Post.id == id).first() 
@@ -96,7 +96,7 @@ def update_post(id:int, post:Post, db:Session = Depends(get_db)):
     db.refresh(updated_post)
     return{"data": updated_post}    
 
-# ------------------------------- POST FIELD UPDATE  -------------------------------
+# ------------------------------- PARTIAL UPDATE POST (PATCH)  -------------------------------
 @app.patch("/post/{id}", status_code=status.HTTP_200_OK)
 def update_post_fields(id:int, post:UpdatePost, db:Session = Depends(get_db)):
     updated_post = db.query(models.Post).filter(models.Post.id == id).first() 
