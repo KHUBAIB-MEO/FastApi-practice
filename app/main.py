@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 import psycopg
 import time
 from psycopg.rows import dict_row
-from . import models
+from . import models, schemas
 from .database import engine, get_db
 
 
@@ -15,18 +15,6 @@ models.Base.metadata.create_all(bind = engine)
 app = FastAPI()
 
 
-
-
-
-class Post(BaseModel):
-    title: str
-    content: str
-    published: bool = True
-
-class UpdatePost(BaseModel):
-    title: Optional[str] = None
-    content: Optional[str] = None
-    published: Optional[bool] = None
 while True:
     try:
         conn  = psycopg.connect(dbname= "fastapi", user= "postgres", password = "Khubaib(0)", row_factory=dict_row)
@@ -49,7 +37,7 @@ def get_post(db:Session = Depends(get_db)):
 # ------------------------------- CREATE POST -------------------------------
 
 @app.post("/posts", status_code=status.HTTP_201_CREATED)
-def create_post(post: Post, db:Session = Depends(get_db) ):
+def create_post(post: schemas.Post, db:Session = Depends(get_db) ):
     new_post = models.Post(**post.dict())
     db.add(new_post)
     db.commit()
@@ -82,7 +70,7 @@ def delete_post(id:int, db:Session = Depends(get_db)):
 
 # ------------------------------- UPDATE POST (PUT)  -------------------------------
 @app.put("/post/{id}", status_code=status.HTTP_200_OK)
-def update_post(id:int, post:Post, db:Session = Depends(get_db)):
+def update_post(id:int, post:schemas.Post, db:Session = Depends(get_db)):
     updated_post = db.query(models.Post).filter(models.Post.id == id).first() 
     if updated_post is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Post with {id} not found")
@@ -98,7 +86,7 @@ def update_post(id:int, post:Post, db:Session = Depends(get_db)):
 
 # ------------------------------- PARTIAL UPDATE POST (PATCH)  -------------------------------
 @app.patch("/post/{id}", status_code=status.HTTP_200_OK)
-def update_post_fields(id:int, post:UpdatePost, db:Session = Depends(get_db)):
+def update_post_fields(id:int, post:schemas.UpdatePost, db:Session = Depends(get_db)):
     updated_post = db.query(models.Post).filter(models.Post.id == id).first() 
     if updated_post is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Post with {id} not found")
