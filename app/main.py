@@ -1,7 +1,4 @@
-from fastapi import FastAPI, Response, status, HTTPException, Depends
-from pydantic import BaseModel
-from typing import Optional
-from random import randrange
+from fastapi import FastAPI, status, HTTPException, Depends
 from sqlalchemy.orm import Session
 import psycopg
 import time
@@ -31,18 +28,18 @@ while True:
 def get_post(db:Session = Depends(get_db)):
 
     post = db.query(models.Post).all()
-    return {"data" : post}
+    return post
 
 
 # ------------------------------- CREATE POST -------------------------------
 
-@app.post("/posts", status_code=status.HTTP_201_CREATED)
+@app.post("/posts", status_code=status.HTTP_201_CREATED, response_model=schemas.PostResponse)
 def create_post(post: schemas.Post, db:Session = Depends(get_db) ):
     new_post = models.Post(**post.dict())
     db.add(new_post)
     db.commit()
     db.refresh(new_post)
-    return{"data" : new_post}
+    return new_post
 
 
 # ------------------------------- GET POST WITH ID -------------------------------
@@ -52,7 +49,7 @@ def get_post_by_id(id: int, db:Session = Depends(get_db)):
     if post is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Post with {id} not found")
 
-    return {"data" : post}
+    return post
 
 
 # ------------------------------- DELETE POST  -------------------------------
@@ -69,7 +66,7 @@ def delete_post(id:int, db:Session = Depends(get_db)):
 
 
 # ------------------------------- UPDATE POST (PUT)  -------------------------------
-@app.put("/post/{id}", status_code=status.HTTP_200_OK)
+@app.put("/post/{id}", status_code=status.HTTP_200_OK, response_model=schemas.PostResponse)
 def update_post(id:int, post:schemas.Post, db:Session = Depends(get_db)):
     updated_post = db.query(models.Post).filter(models.Post.id == id).first() 
     if updated_post is None:
@@ -82,10 +79,10 @@ def update_post(id:int, post:schemas.Post, db:Session = Depends(get_db)):
 
     db.commit()
     db.refresh(updated_post)
-    return{"data": updated_post}    
+    return updated_post    
 
 # ------------------------------- PARTIAL UPDATE POST (PATCH)  -------------------------------
-@app.patch("/post/{id}", status_code=status.HTTP_200_OK)
+@app.patch("/post/{id}", status_code=status.HTTP_200_OK, response_model=schemas.PostResponse)
 def update_post_fields(id:int, post:schemas.UpdatePost, db:Session = Depends(get_db)):
     updated_post = db.query(models.Post).filter(models.Post.id == id).first() 
     if updated_post is None:
@@ -97,4 +94,4 @@ def update_post_fields(id:int, post:schemas.UpdatePost, db:Session = Depends(get
     
     db.commit()
     db.refresh(updated_post)
-    return{"data": updated_post}
+    return updated_post
