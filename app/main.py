@@ -3,8 +3,10 @@ from sqlalchemy.orm import Session
 import psycopg
 import time
 from psycopg.rows import dict_row
-from . import models, schemas
+from . import models, schemas, utils
 from .database import engine, get_db
+from typing import List
+from sqlalchemy.exc import IntegrityError
 
 
 models.Base.metadata.create_all(bind = engine)
@@ -24,7 +26,7 @@ while True:
 
 
 # ------------------------------- GET ALL POST -------------------------------
-@app.get("/", status_code=status.HTTP_200_OK)
+@app.get("/", status_code=status.HTTP_200_OK, response_model=List[schemas.PostResponse])
 def get_post(db:Session = Depends(get_db)):
 
     post = db.query(models.Post).all()
@@ -43,7 +45,7 @@ def create_post(post: schemas.Post, db:Session = Depends(get_db) ):
 
 
 # ------------------------------- GET POST WITH ID -------------------------------
-@app.get("/post/{id}", status_code=status.HTTP_200_OK)
+@app.get("/post/{id}", status_code=status.HTTP_200_OK, response_model=schemas.PostResponse)
 def get_post_by_id(id: int, db:Session = Depends(get_db)):
     post = db.query(models.Post).filter(models.Post.id == id).first()
     if post is None:
@@ -95,3 +97,39 @@ def update_post_fields(id:int, post:schemas.UpdatePost, db:Session = Depends(get
     db.commit()
     db.refresh(updated_post)
     return updated_post
+
+# ------------------------------- Create Users -------------------------------
+@app.post("/register_user", status_code=status.HTTP_201_CREATED)
+def register_user(user:schemas.User, db:Session = Depends(get_db)):
+    
+    hashed_password = utils.password_hash(user.password)
+    user.password = hashed_password
+    
+    new_user = models.User(**user.dict())
+    
+    try:
+        db.add(new_user)
+        db.commit()
+        db.refresh(new_user)
+    
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="User already exists")
+    return new_user
+
+
+# ------------------------------- Get All Users -------------------------------
+@app.get("/users", status_code=status.HTTP_200_OK, response_model=List[schemas.UserResponse])
+def get_all_users(db: Session = Depends(get_db)):
+    user = db.query(models.User).all()
+    return user
+
+# ------------------------------- Get Users By ID -------------------------------
+@app.get("/user/{id}", status_code=status.HTTP_200_OK, response_model=schemas.UserResponse)
+def get_user_by_id(id:int, db: Session = Depends(get_db)):
+    user = db.query(models.User).filter(models.User.id == id).first()
+    
+    if not user: 
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"User of id {id} not exist")
+
+    return user
