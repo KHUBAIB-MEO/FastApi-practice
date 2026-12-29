@@ -1,6 +1,7 @@
 from .database import Base
-from sqlalchemy import Column, Integer, Boolean, DateTime, String
+from sqlalchemy import Column, Integer, Boolean, DateTime, String, ForeignKey
 from sqlalchemy.sql import func
+from sqlalchemy.orm import relationship
 
 class Post(Base):
     __tablename__ = "posts"
@@ -10,6 +11,8 @@ class Post(Base):
     content = Column(String, nullable= False)
     published = Column(Boolean, server_default='TRUE', nullable=False)
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    user = relationship("User")
 
 class User(Base):
     __tablename__ = "users"
