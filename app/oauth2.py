@@ -1,8 +1,9 @@
-from jose import JWSError, jwt
+from jose import JWTError, jwt
 from datetime import datetime, timedelta, timezone
-from . import schemas
+from . import schemas, database, models
 from fastapi import Depends, status, HTTPException
 from fastapi.security import OAuth2PasswordBearer
+from sqlalchemy.orm import Session
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl= "login")
 
@@ -31,12 +32,15 @@ def verify_access_token(token:str, credentail_exception):
             raise credentail_exception
 
         token_data = schemas.TokenData(id=id)
-    except JWSError:
+    except JWTError:
         raise credentail_exception
 
     return token_data
 
 
-def get_current_user(token:str = Depends(oauth2_scheme)):
+def get_current_user(token:str = Depends(oauth2_scheme), db: Session = Depends(database.get_db)):
     credential_exception = HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credential", headers={"WWW-Authenticate":"Bearer"})
-    return verify_access_token(token, credential_exception)
+
+    token = verify_access_token(token, credential_exception)
+    user = db.query(models.User).filter(models.User.id == token.id).first()
+    return user
