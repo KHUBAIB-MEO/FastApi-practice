@@ -1,8 +1,9 @@
 from sqlalchemy import create_engine
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
+from .config import settings
 
-SQLALCHEMY_DATABASE_URL = "postgresql://postgres:Khubaib%280%29@localhost/fastapi"
+SQLALCHEMY_DATABASE_URL = f"postgresql://{settings.database_username}:{settings.database_password}@{settings.database_hostname}:{settings.database_port}/{settings.database_name}"
 
 engine = create_engine(SQLALCHEMY_DATABASE_URL)
 SessionLocal = sessionmaker(autocommit= False, autoflush=False, bind=engine)
@@ -15,15 +16,3 @@ def get_db():
     finally:
         db.close()
 
-
-
-
-# while True:
-#     try:
-#         conn  = psycopg.connect(dbname= "fastapi", user= "postgres", password = "Khubaib(0)", row_factory=dict_row)
-#         cursor = conn.cursor()
-#         print("Database connection successfully")
-#         break
-#     except Exception as error:
-#         print(f"Database connection failed {error}")
-#         time.sleep(2)
