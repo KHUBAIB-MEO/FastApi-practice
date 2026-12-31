@@ -4,17 +4,20 @@ from .. import schemas, models, oauth2
 from typing import List, Optional
 from ..database import get_db
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 
 
 
 router = APIRouter(prefix="/post", tags=["Post"])
 
 # ------------------------------- GET ALL POST -------------------------------
-@router.get("/", status_code=status.HTTP_200_OK, response_model=List[schemas.PostResponse])
+@router.get("/", status_code=status.HTTP_200_OK, response_model=List[schemas.PostOut])
 def get_post(db:Session = Depends(get_db), current_user: int = Depends(oauth2.get_current_user), search: Optional[str] = ""):
     
-
-    post = db.query(models.Post).filter(models.Post.published == True, models.Post.title.ilike(f"%{search}%")).all()
+    post = db.query(
+        models.Post, func.count(models.Vote.post_id).label("votes")).join(models.Vote, models.Vote.post_id == models.Post.id, isouter=True).group_by(models.Post.id).filter(
+        models.Post.title.ilike(f"%{search}%")
+    ).all()
     return post
 
 
@@ -30,9 +33,10 @@ def create_post(post: schemas.Post, db:Session = Depends(get_db), current_user: 
 
 
 # ------------------------------- GET POST WITH ID -------------------------------
-@router.get("/{id}", status_code=status.HTTP_200_OK, response_model=schemas.PostResponse)
+@router.get("/{id}", status_code=status.HTTP_200_OK, response_model=schemas.PostOut)
 def get_post_by_id(id: int, db:Session = Depends(get_db), current_user: int = Depends(oauth2.get_current_user)):
-    post = db.query(models.Post).filter(models.Post.id == id).first()
+    post = db.query(
+        models.Post, func.count(models.Vote.post_id).label("votes")).join(models.Vote, models.Vote.post_id == models.Post.id, isouter=True).group_by(models.Post.id).filter(models.Post.id == id).first()
     if post is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Post with {id} not found")
 
