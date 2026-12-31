@@ -42,6 +42,11 @@ class PostResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class PostOut(BaseModel):
+    Post: PostResponse
+    votes: int
+    model_config = ConfigDict(from_attributes=True)
+
 class Token(BaseModel):
     access_token:str
     token_type:str  
@@ -53,3 +58,4 @@ class TokenData(BaseModel):
 class Vote(BaseModel):
     post_id: int
     vote_dir: int = Field(ge=0, le=1)
+
